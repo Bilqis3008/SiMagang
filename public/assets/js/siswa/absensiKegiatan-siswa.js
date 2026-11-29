@@ -1,7 +1,7 @@
-// 0. Security & Secure Context Check (Required for Geolocation)
+// 0. Security & Secure Context Check (Required for Geolocation & Camera)
+// Kamera dan GPS hanya diizinkan browser di HTTPS atau localhost.
 function checkSecureContext() {
-    // Dimatikan sementara untuk pengembangan di jaringan lokal (HTTP)
-    return true; 
+    return window.isSecureContext === true;
 }
 
 // 1. Proactive Permission Check
@@ -32,19 +32,6 @@ function showLocationBlockedAlert() {
             window.location.reload();
         }
     });
-}
-
-function togglePhotoLabel(val) {
-    const label = document.getElementById('photoLabel');
-    const help = document.getElementById('photoHelp');
-    if (!label || !help) return;
-    if (val === 'hadir') {
-        label.innerText = 'Foto Selfie di Lokasi';
-        help.innerText = 'Ambil foto Anda di lokasi magang.';
-    } else {
-        label.innerText = 'Foto Surat / Bukti Pendukung';
-        help.innerText = 'Unggah foto surat izin atau surat keterangan sakit.';
-    }
 }
 
 function updateClock() {
@@ -134,11 +121,11 @@ async function fetchHistoryData() {
                             <div class="arrival-time-stack">
                                 <span class="time-in">
                                     <i class="fas fa-sign-in-alt me-1"></i> ${item.jam_masuk || '--:--'}
-                                    ${item.foto_masuk ? `<a href="${config.storageUrl}/${item.foto_masuk}" target="_blank" class="ms-1 text-primary"><i class="fas fa-camera small"></i></a>` : ''}
+                                    ${item.foto_masuk ? `<a href="${item.foto_masuk}" target="_blank" class="ms-1 text-primary"><i class="fas fa-camera small"></i></a>` : ''}
                                 </span>
                                 <span class="time-out">
                                     <i class="fas fa-sign-out-alt me-1"></i> ${item.jam_pulang || '--:--'}
-                                    ${item.foto_pulang ? `<a href="${config.storageUrl}/${item.foto_pulang}" target="_blank" class="ms-1 text-primary"><i class="fas fa-camera small"></i></a>` : ''}
+                                    ${item.foto_pulang ? `<a href="${item.foto_pulang}" target="_blank" class="ms-1 text-primary"><i class="fas fa-camera small"></i></a>` : ''}
                                 </span>
                             </div>
                         </td>
@@ -225,48 +212,17 @@ async function prosesAbsensi(type) {
     const form = type === 'masuk' ? document.getElementById('formAbsensiMasuk') : document.getElementById('formAbsensiPulang');
     if (!form) return;
 
-    if (!navigator.geolocation) {
-        Swal.fire('Info', 'Browser ini tidak mendukung GPS, mencoba absen tanpa lokasi...', 'info');
-        submitAbsenData(form, type, config, null, null);
+    // Lokasi & foto disiapkan oleh absensi-kamera.js; tombol absen baru aktif jika keduanya siap.
+    const data = window.AbsensiKamera ? window.AbsensiKamera.ambilData() : null;
+    if (!data) {
+        Swal.fire({ icon: 'warning', title: 'Belum Siap', text: 'Tunggu sampai lokasi GPS dan foto siap.' });
         return;
     }
 
-    Swal.fire({
-        title: 'Meminta Akses Lokasi',
-        html: 'Sistem sedang menyiapkan GPS...<br><br>Jika muncul pop-up izin browser, harap pilih <b>"Allow" / "Izinkan"</b>.',
-        icon: 'info',
-        allowOutsideClick: false,
-        showConfirmButton: false,
-        didOpen: () => { Swal.showLoading(); }
-    });
-
-    navigator.geolocation.getCurrentPosition(async (position) => {
-        submitAbsenData(form, type, config, position.coords.latitude, position.coords.longitude);
-    }, (error) => {
-        console.warn('Geolocation Error:', error);
-        let msg = 'Gagal mengambil lokasi GPS (kemungkinan karena koneksi HTTP tidak aman).';
-
-        Swal.fire({
-            icon: 'warning',
-            title: 'Lanjutkan Tanpa GPS?',
-            text: msg + ' Ingin tetap absen tanpa data koordinat lokasi?',
-            showCancelButton: true,
-            confirmButtonText: 'Ya, Lanjutkan',
-            cancelButtonText: 'Batal',
-            reverseButtons: true
-        }).then((result) => {
-            if (result.isConfirmed) {
-                submitAbsenData(form, type, config, null, null);
-            }
-        });
-    }, {
-        enableHighAccuracy: true,
-        timeout: 8000,
-        maximumAge: 0
-    });
+    submitAbsenData(form, type, config, data);
 }
 
-async function submitAbsenData(form, type, config, lat, lng) {
+async function submitAbsenData(form, type, config, data) {
     Swal.fire({
         title: 'Mengirim Data...',
         allowOutsideClick: false,
@@ -274,13 +230,9 @@ async function submitAbsenData(form, type, config, lat, lng) {
     });
 
     const formData = new FormData(form);
-    if (lat && lng) {
-        formData.append('latitude', lat);
-        formData.append('longitude', lng);
-    } else {
-        formData.append('latitude', '0');
-        formData.append('longitude', '0');
-    }
+    formData.append('latitude', data.latitude);
+    formData.append('longitude', data.longitude);
+    formData.append('foto', data.foto, 'absen-' + type + '.jpg');
 
     try {
         const response = await fetch(config.absensiStoreRoute, {
@@ -342,11 +294,6 @@ document.addEventListener('DOMContentLoaded', () => {
         historyModal.addEventListener('shown.bs.modal', function() {
             fetchHistoryData();
         });
-    }
-
-    const statusPilihan = document.getElementById('statusPilihan');
-    if (statusPilihan) {
-        statusPilihan.addEventListener('change', function() { togglePhotoLabel(this.value); });
     }
 
     document.querySelectorAll('.btn-modal-tab').forEach(btn => {

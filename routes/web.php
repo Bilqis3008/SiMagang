@@ -1,5 +1,11 @@
 <?php
 
+use App\Http\Controllers\AbsensiFotoController;
+use App\Http\Controllers\AdminAbsensiController;
+use App\Http\Controllers\AdminIzinController;
+use App\Http\Controllers\AdminKontakWaController;
+use App\Http\Controllers\IzinLampiranController;
+use App\Http\Controllers\SiswaIzinController;
 use App\Http\Controllers\AdminPembimbingController;
 use App\Http\Controllers\AdminSiswaController;
 use App\Http\Controllers\AuthController;
@@ -45,6 +51,24 @@ Route::middleware('auth')->group(function () {
     Route::get('/siswa/absensi/detail', [SiswaKegiatanController::class, 'getAbsensiDetail'])->name('siswa.absensi.detail');
     Route::get('/siswa/logbook/detail', [SiswaKegiatanController::class, 'getLogbookDetail'])->name('siswa.logbook.detail');
     Route::post('/siswa/absensi', [SiswaKegiatanController::class, 'storeAbsensi'])->name('siswa.absensi.store');
+    // Foto absensi privat; hak akses dicek di AbsensiPolicy::lihatFoto
+    Route::get('/absensi/{absensi}/foto/{jenis}', [AbsensiFotoController::class, 'show'])->whereIn('jenis', ['masuk', 'pulang'])->name('absensi.foto');
+    // Pengajuan izin/sakit siswa (disetujui admin)
+    Route::get('/siswa/izin', [SiswaIzinController::class, 'index'])->name('siswa.izin');
+    Route::post('/siswa/izin', [SiswaIzinController::class, 'store'])->name('siswa.izin.store');
+    Route::get('/izin/{izin}/lampiran', [IzinLampiranController::class, 'show'])->whereNumber('izin')->name('izin.lampiran');
+    // Persetujuan izin oleh admin (cek admin di controller/policy)
+    Route::get('/admin/izin', [AdminIzinController::class, 'index'])->name('admin.izin');
+    Route::post('/admin/izin/{izin}/setujui', [AdminIzinController::class, 'setujui'])->whereNumber('izin')->name('admin.izin.setujui');
+    Route::post('/admin/izin/{izin}/tolak', [AdminIzinController::class, 'tolak'])->whereNumber('izin')->name('admin.izin.tolak');
+    // Koreksi absensi oleh admin (dengan jejak perubahan)
+    Route::get('/admin/absensi', [AdminAbsensiController::class, 'index'])->name('admin.absensi');
+    Route::get('/admin/absensi/{nisn}/{tanggal}', [AdminAbsensiController::class, 'edit'])->where('tanggal', '\d{4}-\d{2}-\d{2}')->name('admin.absensi.edit');
+    Route::put('/admin/absensi/{nisn}/{tanggal}', [AdminAbsensiController::class, 'update'])->where('tanggal', '\d{4}-\d{2}-\d{2}')->name('admin.absensi.update');
+    // Kontak WA orang tua & riwayat notifikasi WA
+    Route::get('/admin/kontak-wa', [AdminKontakWaController::class, 'index'])->name('admin.kontakWa');
+    Route::put('/admin/kontak-wa/{nisn}', [AdminKontakWaController::class, 'update'])->name('admin.kontakWa.update');
+    Route::post('/admin/notifikasi-wa/{notifikasi}/kirim-ulang', [AdminKontakWaController::class, 'kirimUlang'])->whereNumber('notifikasi')->name('admin.notifikasiWa.kirimUlang');
     Route::post('/siswa/logbook', [SiswaKegiatanController::class, 'storeLogbook'])->name('siswa.logbook.store');
 
     // Pengajuan Lupa Absensi / Kegiatan

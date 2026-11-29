@@ -22,6 +22,9 @@ class Absensi extends Model
         'latitude',
         'longitude',
         'jarak_meter',
+        'latitude_pulang',
+        'longitude_pulang',
+        'jarak_meter_pulang',
         'status',
         'verifikasi',
         'keterangan',
@@ -30,5 +33,21 @@ class Absensi extends Model
     public function siswa()
     {
         return $this->belongsTo(Siswa::class, 'nisn', 'nisn');
+    }
+
+    /**
+     * URL foto absensi lewat route berotorisasi (bukan /storage publik).
+     *
+     * @param  string  $jenis  'masuk' atau 'pulang'
+     */
+    public function fotoUrl(string $jenis): ?string
+    {
+        $path = $jenis === 'masuk' ? $this->foto_masuk : $this->foto_pulang;
+
+        if (! $path || ! $this->getKey()) {
+            return null;
+        }
+
+        return route('absensi.foto', ['absensi' => $this->getKey(), 'jenis' => $jenis]);
     }
 }

@@ -9,6 +9,7 @@
 @endpush
 
 @push('scripts')
+    <script src="{{ asset('assets/js/siswa/absensi-kamera.js') }}"></script>
     <script src="{{ asset('assets/js/siswa/absensiKegiatan-siswa.js') }}"></script>
 @endpush
 
@@ -104,63 +105,41 @@
                                     <form id="formAbsensiMasuk" enctype="multipart/form-data">
                                         @csrf
                                         <input type="hidden" name="type" value="masuk">
-                                        <div class="form-group">
-                                            <label class="form-label-custom">
-                                                Status Kehadiran
-                                            </label>
-                                            <select name="status_pilihan" id="statusPilihan" class="form-control-custom" required>
-                                                <option value="hadir" selected>Hadir (Sesuai Jadwal)</option>
-                                                <option value="izin">Izin</option>
-                                                <option value="sakit">Sakit</option>
-                                            </select>
-                                        </div>
+                                        @include('siswa.partials.absen-kamera', ['label' => 'Foto Selfie di Lokasi'])
 
-                                        <div class="form-group">
-                                            <label class="form-label-custom">
-                                                <span id="photoLabel">Foto Selfie di Lokasi</span>
-                                            </label>
-
-                                            <input type="file" name="foto" class="form-control-custom" required
-                                                accept="image/*" capture="camera">
-                                            <small class="text-muted mt-2 d-block" id="photoHelp">
-                                                <i class="fas fa-info-circle me-1"></i> Ambil foto sesuai status kehadiran.
-                                            </small>
-                                        </div>
-
-                                        <button class="btn-action-main btn-checkin" type="submit">
+                                        <button class="btn-action-main btn-checkin" type="submit" disabled>
                                             <div class="icon-box-white">
                                                 <i class="fas fa-fingerprint"></i>
                                             </div>
                                             <div class="btn-text-content">
                                                 <span class="btn-title">ABSEN MASUK</span>
-                                                <span class="btn-subtitle">Jadwal: 07:00 - 10:00</span>
+                                                <span class="btn-subtitle">Jadwal: {{ $jadwalMasuk }}</span>
                                             </div>
                                         </button>
                                     </form>
+                                @elseif (in_array($absensiHariIni->status, ['izin', 'sakit']))
+                                    <div class="bg-light p-4 rounded-4 text-center border">
+                                        <div class="text-warning mb-2">
+                                            <i class="fas fa-envelope-open-text fa-3x"></i>
+                                        </div>
+                                        <h6 class="fw-bold text-dark mb-1">Hari Ini Tercatat {{ ucfirst($absensiHariIni->status) }}</h6>
+                                        <p class="text-muted small mb-0">Pengajuan izin kamu untuk hari ini sudah disetujui admin.</p>
+                                    </div>
                                 @elseif(!$absensiHariIni->jam_pulang)
                                     <!-- Check Out Form -->
                                     <form id="formAbsensiPulang" enctype="multipart/form-data">
                                         @csrf
                                         <input type="hidden" name="type" value="pulang">
 
-                                        <div class="form-group">
-                                            <label class="form-label-custom">
-                                                Foto Bukti Pulang
-                                            </label>
-                                            <input type="file" name="foto" class="form-control-custom" required
-                                                accept="image/*" capture="camera">
-                                            <small class="text-muted mt-2 d-block">
-                                                <i class="fas fa-info-circle me-1"></i> Ambil foto bukti selesai kegiatan.
-                                            </small>
-                                        </div>
+                                        @include('siswa.partials.absen-kamera', ['label' => 'Foto Selfie Pulang'])
 
-                                        <button class="btn-action-main btn-checkout" type="submit">
+                                        <button class="btn-action-main btn-checkout" type="submit" disabled>
                                             <div class="icon-box-white">
                                                 <i class="fas fa-sign-out-alt"></i>
                                             </div>
                                             <div class="btn-text-content">
                                                 <span class="btn-title">ABSEN PULANG</span>
-                                                <span class="btn-subtitle">Jadwal: 15:00 - 16:30</span>
+                                                <span class="btn-subtitle">Jadwal: {{ $jadwalPulang }}</span>
                                             </div>
                                         </button>
                                     </form>
@@ -174,6 +153,12 @@
                                             ini.</p>
                                     </div>
                                 @endif
+
+                                @unless ($isFinished)
+                                    <a href="{{ route('siswa.izin') }}" class="btn btn-outline-secondary w-100 mt-3">
+                                        <i class="fas fa-file-medical me-1"></i> Ajukan Izin / Sakit
+                                    </a>
+                                @endunless
                             </div>
                         </div>
                     </div>
@@ -206,7 +191,7 @@
                                                         <span
                                                             class="time-val in">{{ $absen->jam_masuk ? \Carbon\Carbon::parse($absen->jam_masuk)->format('H:i') : '--:--' }}</span>
                                                         @if ($absen->foto_masuk)
-                                                            <a href="{{ asset('storage/' . $absen->foto_masuk) }}"
+                                                            <a href="{{ $absen->fotoUrl('masuk') }}"
                                                                 target="_blank" class="img-link">
                                                                 <i class="fas fa-eye"></i>
                                                             </a>
@@ -218,7 +203,7 @@
                                                         <span
                                                             class="time-val out">{{ $absen->jam_pulang ? \Carbon\Carbon::parse($absen->jam_pulang)->format('H:i') : '--:--' }}</span>
                                                         @if ($absen->foto_pulang)
-                                                            <a href="{{ asset('storage/' . $absen->foto_pulang) }}"
+                                                            <a href="{{ $absen->fotoUrl('pulang') }}"
                                                                 target="_blank" class="img-link">
                                                                 <i class="fas fa-eye"></i>
                                                             </a>
